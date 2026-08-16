@@ -388,6 +388,51 @@
     text-align: center;
     padding: 10px 0;
   }
+  .notes-static {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .notes-static p {
+    margin: 0 0 12px;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .notes-static p:last-child { margin-bottom: 0; }
+  .notes-static strong { color: var(--accent); }
+  .note-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .note-input-row input[type="text"] {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 16px;
+    color: var(--ink);
+    background: #171a1e;
+  }
+  .note-input-row input[type="text"]:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .add-note-btn {
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent);
+    color: white;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .add-note-btn:active { background: var(--accent-dark); }
 </style>
 </head>
 <body>
@@ -397,6 +442,7 @@
   <div class="tab-nav">
     <button class="tab-btn active" id="tabWorkoutBtn">Workout</button>
     <button class="tab-btn" id="tabPaxBtn">PAX</button>
+    <button class="tab-btn" id="tabNotesBtn">Notes</button>
   </div>
 
   <div id="tabWorkout" class="tab-panel active">
@@ -425,6 +471,31 @@
 
   <textarea id="paxNames" placeholder="Enter member names, one per line or comma-separated">Tiny Tim, Huffy, Streaker, Prince Charming, Buckeye, Sandlot, Cliffhanger, Wheeler, Backstroke, TK, Headlights, Granny Shot, Mad Mouse, Epi-pen, Chernobyl, Pepsi, Inspector, Free Willy, 2-Cents, Stork, eHarmony, Chatterbox, Pom Pom, Hasseloff, B&amp;E, Laser Tag, Catfish, Mayhem, Big Dill</textarea>
   <button class="roll-btn" id="paxRollBtn" style="margin-top:12px;">🎲 Randomize</button>
+  </div>
+
+  <div id="tabNotes" class="tab-panel">
+  <div class="notes-static">
+    <p><strong>Mission:</strong> plant, grow &amp; serve small workout groups for men for the invigoration of male community leadership</p>
+    <p><strong>Principles:</strong> FHOPE</p>
+    <p><strong>Order:</strong> count, warmup, workout till '40, Mary, count, namorama, FNG, COT, boy band</p>
+  </div>
+
+  <div class="note-input-row">
+    <input type="text" id="noteInput" placeholder="Add a note...">
+    <button class="add-note-btn" id="addNoteBtn">Add</button>
+  </div>
+
+  <div id="notesHistory" class="history open">
+    <button class="history-toggle" id="notesHistoryToggle">
+      <span>Notes History</span>
+      <span class="count" id="notesHistoryCount">0</span>
+      <span class="chevron">▾</span>
+    </button>
+    <div class="history-body">
+      <button class="clear-btn" id="clearNotesHistoryBtn">🗑 Clear Notes</button>
+      <ul class="history-list" id="notesHistoryList"></ul>
+    </div>
+  </div>
   </div>
 </div>
 
@@ -712,22 +783,18 @@ if (savedDimensions) {
 }
 
 // tab switching
-const tabWorkoutBtn = document.getElementById('tabWorkoutBtn');
-const tabPaxBtn = document.getElementById('tabPaxBtn');
-const tabWorkout = document.getElementById('tabWorkout');
-const tabPax = document.getElementById('tabPax');
-
-tabWorkoutBtn.addEventListener('click', () => {
-  tabWorkoutBtn.classList.add('active');
-  tabPaxBtn.classList.remove('active');
-  tabWorkout.classList.add('active');
-  tabPax.classList.remove('active');
-});
-tabPaxBtn.addEventListener('click', () => {
-  tabPaxBtn.classList.add('active');
-  tabWorkoutBtn.classList.remove('active');
-  tabPax.classList.add('active');
-  tabWorkout.classList.remove('active');
+const tabButtons = [
+  { btn: document.getElementById('tabWorkoutBtn'), panel: document.getElementById('tabWorkout') },
+  { btn: document.getElementById('tabPaxBtn'), panel: document.getElementById('tabPax') },
+  { btn: document.getElementById('tabNotesBtn'), panel: document.getElementById('tabNotes') }
+];
+tabButtons.forEach(({ btn, panel }) => {
+  btn.addEventListener('click', () => {
+    tabButtons.forEach(({ btn: b, panel: p }) => {
+      b.classList.toggle('active', b === btn);
+      p.classList.toggle('active', p === panel);
+    });
+  });
 });
 
 // PAX randomize
@@ -743,6 +810,77 @@ document.getElementById('paxModalOverlay').addEventListener('click', (e) => {
     e.currentTarget.classList.remove('open');
   }
 });
+
+// Notes history
+const NOTES_STORAGE_KEY = 'randomPickerNotes';
+
+function loadNotes() {
+  if (!storageAvailable) return [];
+  try {
+    const raw = localStorage.getItem(NOTES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return parsed.map(entry => ({ text: entry.text, time: new Date(entry.time) }));
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveNotes() {
+  if (!storageAvailable) return;
+  try {
+    localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notesHistory));
+  } catch (e) {
+    // storage full or unavailable mid-session; fail silently
+  }
+}
+
+const notesHistory = loadNotes();
+
+function renderNotesHistory() {
+  const listEl = document.getElementById('notesHistoryList');
+  const countEl = document.getElementById('notesHistoryCount');
+  countEl.textContent = notesHistory.length;
+  if (notesHistory.length === 0) {
+    listEl.innerHTML = '<li class="history-empty">No notes yet</li>';
+    return;
+  }
+  listEl.innerHTML = notesHistory.map(entry => `
+    <li>
+      <span class="history-entry">${escapeHtml(entry.text)}</span>
+      <span class="history-time">${formatTime(entry.time)}</span>
+    </li>
+  `).join('');
+}
+
+document.getElementById('addNoteBtn').addEventListener('click', () => {
+  const input = document.getElementById('noteInput');
+  const text = input.value.trim();
+  if (!text) return;
+  notesHistory.unshift({ text, time: new Date() });
+  saveNotes();
+  renderNotesHistory();
+  input.value = '';
+});
+document.getElementById('noteInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    document.getElementById('addNoteBtn').click();
+  }
+});
+
+const notesHistoryPanel = document.getElementById('notesHistory');
+document.getElementById('notesHistoryToggle').addEventListener('click', () => {
+  notesHistoryPanel.classList.toggle('open');
+});
+document.getElementById('clearNotesHistoryBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  notesHistory.length = 0;
+  saveNotes();
+  renderNotesHistory();
+});
+
+renderNotesHistory();
+
 
 </script>
 </body>
