@@ -117,6 +117,21 @@
     margin-bottom: 20px;
   }
   .add-btn:hover { color: var(--accent-dark); border-color: var(--accent); }
+  .reset-btn {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+    margin-bottom: 12px;
+  }
+  .reset-btn:hover { color: var(--danger); }
   .roll-btn {
     background: var(--accent);
     color: white;
@@ -451,6 +466,7 @@
   <div id="dimensions"></div>
 
   <button class="add-btn" id="addBtn">+ Add dimension</button>
+  <button class="reset-btn" id="resetBtn">↺ Reset to defaults</button>
   <button class="roll-btn" id="rollBtn">🎲 Randomize</button>
 
   <div id="history" class="history open">
@@ -669,7 +685,7 @@ document.getElementById('rollBtn').addEventListener('click', () => {
     if (intervalValue !== null) {
       const filtered = opts.filter(o => {
         const num = parseFloat(o);
-        return isNaN(num) ? true : (intervalValue !== 0 && num % intervalValue === 0);
+        return isNaN(num) ? true : (intervalValue !== 0 && num % intervalValue === 0 && num / intervalValue >= 2);
       });
       if (filtered.length > 0) opts = filtered;
     }
@@ -770,17 +786,32 @@ if (!storageAvailable) {
 renderHistory();
 
 // load dimensions from storage, or fall back to defaults
+const DEFAULT_DIMENSIONS = [
+  { name: 'Reps', options: '5,10,15,20' },
+  { name: 'Exercise', options: 'Burpees\nMerkins\nSquats\nCarolina Dry-docks\nShoulder Taps\nBBS\nCrunchy Frogs\nFrog Jumps\nLow-High Planks\nSSH\nPop Squats\nAtomic Situps\nMountain Climbers' },
+  { name: 'Mode of Travel', options: 'Lunge\nBear Crawl\nCrawl Bears\nPolitician\nBroad Jump\nMosey\nSprint\nA-Skip\nCartwheels' },
+  { name: 'Interval (yards)', options: '10,20,25' },
+  { name: 'Total Distance', options: '10,20,30,40,50' }
+];
+
+function loadDefaultDimensions() {
+  dimensionsEl.innerHTML = '';
+  DEFAULT_DIMENSIONS.forEach(d => addDimension(d.name, d.options));
+  saveDimensions();
+}
+
 const savedDimensions = loadDimensions();
 if (savedDimensions) {
   savedDimensions.forEach(d => addDimension(d.name, d.options));
 } else {
-  addDimension('Reps', '5,10,15,20');
-  addDimension('Exercise', 'Burpees\nMerkins\nSquats\nCarolina Dry-docks\nShoulder Taps\nBBS\nCrunchy Frogs\nFrog Jumps\nLow-High Planks\nSSH\nPop Squats\nAtomic Situps\nMountain Climbers');
-  addDimension('Mode of Travel', 'Lunge\nBear Crawl\nCrawl Bears\nPolitician\nBroad Jump\nMosey\nSprint\nA-Skip\nCartwheels');
-  addDimension('Interval (yards)', '10,20,25,50');
-  addDimension('Total Distance', '10,20,30,40,50');
-  saveDimensions();
+  loadDefaultDimensions();
 }
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (confirm('Reset all dimensions to their defaults? This will overwrite your current dimensions.')) {
+    loadDefaultDimensions();
+  }
+});
 
 // tab switching
 const tabButtons = [
