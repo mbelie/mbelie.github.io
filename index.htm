@@ -132,6 +132,32 @@
     margin-bottom: 12px;
   }
   .reset-btn:hover { color: var(--danger); }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .setting-row input[type="number"] {
+    width: 80px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 16px;
+    color: var(--ink);
+    background: #171a1e;
+    text-align: center;
+  }
+  .setting-row input[type="number"]:focus { outline: none; border-color: var(--accent); }
   .roll-btn {
     background: var(--accent);
     color: white;
@@ -531,6 +557,10 @@
 
   <button class="add-btn" id="addBtn">+ Add dimension</button>
   <button class="reset-btn" id="resetBtn">↺ Reset to defaults</button>
+  <div class="setting-row">
+    <label for="vetoLimitInput">Max vetoes</label>
+    <input type="number" id="vetoLimitInput" min="0" step="1" inputmode="numeric">
+  </div>
   <button class="roll-btn" id="rollBtn">🎲 Randomize</button>
 
   <div id="history" class="history open">
@@ -712,7 +742,43 @@ document.getElementById('addBtn').addEventListener('click', () => {
   saveDimensions();
 });
 
-const VETO_LIMIT = 3;
+const VETO_LIMIT_STORAGE_KEY = 'randomPickerVetoLimit';
+const DEFAULT_VETO_LIMIT = 3;
+
+function loadVetoLimit() {
+  if (!storageAvailable) return DEFAULT_VETO_LIMIT;
+  try {
+    const raw = localStorage.getItem(VETO_LIMIT_STORAGE_KEY);
+    if (raw === null) return DEFAULT_VETO_LIMIT;
+    const n = parseInt(raw, 10);
+    return isNaN(n) || n < 0 ? DEFAULT_VETO_LIMIT : n;
+  } catch (e) {
+    return DEFAULT_VETO_LIMIT;
+  }
+}
+
+function saveVetoLimit() {
+  if (!storageAvailable) return;
+  try {
+    localStorage.setItem(VETO_LIMIT_STORAGE_KEY, String(vetoLimit));
+  } catch (e) {
+    // storage full or unavailable mid-session; fail silently
+  }
+}
+
+let vetoLimit = loadVetoLimit();
+const vetoLimitInput = document.getElementById('vetoLimitInput');
+vetoLimitInput.value = vetoLimit;
+vetoLimitInput.addEventListener('input', () => {
+  const n = parseInt(vetoLimitInput.value, 10);
+  if (isNaN(n) || n < 0) return;
+  vetoLimit = n;
+  saveVetoLimit();
+  updateVetoButtonState();
+});
+vetoLimitInput.addEventListener('blur', () => {
+  vetoLimitInput.value = vetoLimit;
+});
 
 function countVetoes() {
   return history.filter(entry => entry.status === 'Vetoed').length;
@@ -720,7 +786,7 @@ function countVetoes() {
 
 function updateVetoButtonState() {
   const vetoBtn = document.getElementById('modalVetoBtn');
-  const limitReached = countVetoes() >= VETO_LIMIT;
+  const limitReached = countVetoes() >= vetoLimit;
   vetoBtn.disabled = limitReached;
   document.getElementById('vetoLimitMsg').style.display = limitReached ? 'block' : 'none';
 }
@@ -877,11 +943,11 @@ renderHistory();
 
 // load dimensions from storage, or fall back to defaults
 const DEFAULT_DIMENSIONS = [
-  { name: 'Reps', options: '5,10,15,20' },
+  { name: 'Reps', options: '50,75,100,125,150,200' },
   { name: 'Exercise', options: 'Burpees\nMerkins\nSquats\nCarolina Dry-docks\nShoulder Taps\nBBS\nCrunchy Frogs\nFrog Jumps\nLow-High Planks\nSSH\nPop Squats\nAtomic Situps\nMountain Climbers' },
   { name: 'Mode of Travel', options: 'Lunge\nBear Crawl\nCrawl Bears\nPolitician\nBroad Jump\nMosey\nSprint\nA-Skip\nCartwheels' },
   { name: 'Interval (yards)', options: '10,20,25' },
-  { name: 'Total Distance', options: '10,20,30,40,50' }
+  { name: 'Total Distance', options: '10,15,20,25,50,75,100' }
 ];
 
 function loadDefaultDimensions() {
